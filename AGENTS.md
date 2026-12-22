@@ -41,3 +41,11 @@ git push origin <full Go version>-<short Tongsuo commit ID>
 - All floating tag writes must use that workflow and its shared concurrency group. Do not directly update `latest` in the build workflow. Pending syncs may be coalesced safely because each sync rescans all published versions.
 - Compare Go versions numerically; for equal Go versions, prefer the most recent `tag_last_pushed` timestamp (then the release tag as a deterministic tie breaker).
 - To repair or initialize aliases, dispatch `latest.yml` without inputs. Preview locally with `python3 .github/scripts/sync_image_tags.py yuyudeqiu/golang-tongsuo`.
+
+## Automated Go patch checks
+
+Check Go patches runs daily at 01:17 UTC and supports manual dispatch on main.
+It tracks only the Go series pinned on main. It verifies both Docker Hub platforms,
+builds on amd64, then opens or refreshes one PR on automation/go-patch.
+Keep that branch dedicated to automation. Review series changes and maintenance
+releases for older series separately. Merging the PR does not release an image.

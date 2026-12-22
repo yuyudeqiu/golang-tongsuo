@@ -1,0 +1,54 @@
+name: Check Go patches
+
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: check-go-patches
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check supported Go releases and Docker Hub platforms
+        id: go
+        run: |
+          version=$(python3 .github/scripts/update_go.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build and verify the proposed image
+        if: steps.go.outputs.version != ''
+        run: |
+          docker build -t go-patch-check .
+          docker run --rm go-patch-check sh -ec '
+            go version
+            /opt/tongsuo/bin/openssl version
+            test -s /opt/tongsuo/lib/libcrypto.a
+            test -s /opt/tongsuo/lib/libssl.a
+          '
+      - name: Open or refresh the patch PR
+        if: steps.go.outputs.version != ''
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        with:
+          branch: automation/go-patch
+          title: 'build: update Go to ${{ steps.go.outputs.version }}'
+          commit-message: 'build: update Go to ${{ steps.go.outputs.version }}'
+          add-paths: |
+            Dockerfile
+            README.md
+            README.zh-CN.md
+          body: |
+            Updates the pinned Go patch and both READMEs. Tongsuo is unchanged.
+            Both Linux base images are available. The amd64 build and static library checks passed.
+            [Go release notes](https://go.dev/doc/devel/release#go${{ steps.go.outputs.version }})
+
+            Merging does not publish an image. Release tags remain manual.
