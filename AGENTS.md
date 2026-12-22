@@ -24,15 +24,12 @@
 - Example: `GO_VERSION=1.26.8` and `TONGSUO_COMMIT=1206e6b7c0e13a7813b03e30b136202afd494f50` produce `1.26.8-1206e6b`.
 - Never reuse or move an existing release tag. Create a new tag whenever Go or the Tongsuo commit changes.
 - Do not change only the checksum for an already published Go/Tongsuo combination. Investigate an unexpected archive checksum change and pin a new trusted Tongsuo commit before releasing.
-- Tags matching `*.*.*-*` trigger `.github/workflows/docker.yml`; ordinary branch pushes do not publish an image.
-- Do not create or push a release tag unless the user explicitly requests the release.
-
-When a release is requested, verify the tag against `Dockerfile`, confirm the local build succeeds, then create and push it:
-
-```bash
-git tag <full Go version>-<short Tongsuo commit ID>
-git push origin <full Go version>-<short Tongsuo commit ID>
-```
+- Dockerfile changes on main automatically tag and publish unpublished versions.
+  The same workflow builds both platforms because tags pushed by GITHUB_TOKEN
+  do not trigger another push workflow. Existing release tags are never moved.
+- For recovery, rerun the failed build or dispatch docker.yml on the original
+  release tag. Manual release tag pushes are also supported. Published versions
+  are skipped. Do not manually push a tag for an automatic main release.
 
 ## Floating image tags
 
@@ -48,4 +45,4 @@ Check Go patches runs daily at 01:17 UTC and supports manual dispatch on main.
 It tracks only the Go series pinned on main. It verifies both Docker Hub platforms,
 builds on amd64, then opens or refreshes one PR on automation/go-patch.
 Keep that branch dedicated to automation. Review series changes and maintenance
-releases for older series separately. Merging the PR does not release an image.
+releases for older series separately. Merging the PR publishes the image automatically.

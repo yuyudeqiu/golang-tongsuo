@@ -1,7 +1,10 @@
 name: Build and publish Docker image
 
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
+    paths: [Dockerfile]
     tags:
       - "*.*.*-*"
 
@@ -12,11 +15,27 @@ env:
   REGISTRY_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/golang-tongsuo
 
 concurrency:
-  group: docker-${{ github.ref }}
-  cancel-in-progress: true
+  group: docker-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Resolve and tag an unpublished release
+        id: release
+        run: |
+          tag=$(python3 .github/scripts/release_tag.py)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare
+    if: needs.prepare.outputs.tag != ''
     name: Build ${{ matrix.platform }}
     strategy:
       fail-fast: false
@@ -51,6 +70,8 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY_IMAGE }}
+          flavor: latest=false
+          tags: type=raw,value=${{ needs.prepare.outputs.tag }}
 
       - name: Build and push by digest
         id: build
@@ -81,7 +102,7 @@ jobs:
 
   publish:
     name: Publish multi-platform manifest
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-latest
 
     steps:
@@ -108,7 +129,7 @@ jobs:
           images: ${{ env.REGISTRY_IMAGE }}
           flavor: latest=false
           tags: |
-            type=ref,event=tag
+            type=raw,value=${{ needs.prepare.outputs.tag }}
 
       - name: Create and push multi-platform manifest
         working-directory: ${{ runner.temp }}/digests
